@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { BookOpen, Sparkles, CheckCircle2, XCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { BookOpen, Sparkles, CheckCircle2, XCircle, Clock } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 interface QuizQuestion {
   question: string;
   options: string[];
   answer: string;
+}
+
+interface StudyLog {
+  id: string;
+  topic: string;
+  summary: string;
+  created_at: string;
 }
 
 export default function EduPulseHome() {
@@ -16,6 +24,20 @@ export default function EduPulseHome() {
   const [quiz, setQuiz] = useState<QuizQuestion[]>([]);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
   const [checkedIn, setCheckedIn] = useState(false);
+  const [history, setHistory] = useState<StudyLog[]>([]);
+
+  const fetchHistory = async () => {
+    const { data } = await supabase
+      .from("study_logs")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(5);
+    if (data) setHistory(data);
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -30,7 +52,19 @@ export default function EduPulseHome() {
         body: JSON.stringify({ notes }),
       });
       const data = await res.json();
-      if (data.summary) setSummary(data.summary);
+      if (!res.ok) {
+        alert(data.error || "Failed to generate study guide.");
+        return;
+      }
+
+      if (data.summary) {
+        setSummary(data.summary);
+        const topicTitle = notes.trim().slice(0, 45) + (notes.length > 45 ? "..." : "");
+        await supabase.from("study_logs").insert([
+          { topic: topicTitle, summary: data.summary },
+        ]);
+        fetchHistory();
+      }
       if (data.quiz) setQuiz(data.quiz);
     } catch {
       alert("Something went wrong generating your quiz.");
@@ -49,7 +83,7 @@ export default function EduPulseHome() {
               <BookOpen className="w-8 h-8" /> EduPulse AI
             </h1>
             <p className="text-slate-400 text-sm mt-1">
-              Smart Study Assistant, Quiz Generator & Session Check-In
+              Full-Stack AI Study Assistant, Quiz Generator & Session Tracker
             </p>
           </div>
           <button
@@ -82,7 +116,7 @@ export default function EduPulseHome() {
             className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-6 py-3 rounded-xl font-semibold transition"
           >
             <Sparkles className="w-5 h-5" />
-            {loading ? "Generating Study Guide..." : "Generate Summary & Quiz"}
+            {loading ? "Generating & Saving..." : "Generate Summary & Quiz"}
           </button>
         </section>
 
@@ -137,6 +171,26 @@ export default function EduPulseHome() {
                 </div>
               </div>
             ))}
+          </section>
+        )}
+
+        {/* Saved Study History from Supabase */}
+        {history.length > 0 && (
+          <section className="border-t border-slate-800 pt-8 space-y-4">
+            <h2 className="text-lg font-semibold text-slate-300 flex items-center gap-2">
+              <Clock className="w-5 h-5 text-indigo-400" /> Saved Study History
+            </h2>
+            <div className="grid gap-3">
+              {history.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1"
+                >
+                  <p className="text-sm font-semibold text-indigo-300">{item.topic}</p>
+                  <p className="text-xs text-slate-400 line-clamp-2">{item.summary}</p>
+                </div>
+              ))}
+            </div>
           </section>
         )}
       </div>
