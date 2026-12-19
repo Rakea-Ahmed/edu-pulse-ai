@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { BookOpen, Sparkles, Clock, Award, Users, CalendarCheck } from "lucide-react";
+import { BookOpen, Sparkles, Clock, Award, Flame, CalendarCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import QuizSection, { QuizQuestion } from "@/components/QuizSection";
-import TeacherView, { StudyLog } from "@/components/TeacherView";
+import StudentDashboard, { StudyLog } from "@/components/StudentDashboard";
 
 export default function EduPulseHome() {
-  const [role, setRole] = useState<"student" | "teacher">("student");
+  const [view, setView] = useState<"study" | "dashboard">("study");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [summary, setSummary] = useState("");
@@ -21,7 +21,7 @@ export default function EduPulseHome() {
       .from("study_logs")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(10);
+      .limit(15);
     if (data) setHistory(data);
   };
 
@@ -39,8 +39,8 @@ export default function EduPulseHome() {
     setCheckedIn(true);
     await supabase.from("study_logs").insert([
       {
-        topic: "Daily Attendance & Participation Check-In",
-        summary: "Student verified active study session participation.",
+        topic: "Daily Study Session Check-In",
+        summary: "Logged daily self-study session.",
         score: "Checked In",
       },
     ]);
@@ -93,27 +93,27 @@ export default function EduPulseHome() {
               <BookOpen className="w-8 h-8" /> EduPulse AI
             </h1>
             <p className="text-slate-400 text-sm mt-1">
-              Smart Classroom Portal, AI Quiz Engine & Participation Tracker
+              Personal AI Study Companion, 1-Click Quiz & Activity Tracker
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="bg-slate-900 border border-slate-800 p-1 rounded-lg flex text-xs font-medium">
               <button
-                onClick={() => setRole("student")}
+                onClick={() => setView("study")}
                 className={`px-3 py-1.5 rounded-md transition ${
-                  role === "student" ? "bg-indigo-600 text-white" : "text-slate-400"
+                  view === "study" ? "bg-indigo-600 text-white" : "text-slate-400"
                 }`}
               >
-                Student View
+                Study Workspace
               </button>
               <button
-                onClick={() => setRole("teacher")}
+                onClick={() => setView("dashboard")}
                 className={`px-3 py-1.5 rounded-md transition ${
-                  role === "teacher" ? "bg-indigo-600 text-white" : "text-slate-400"
+                  view === "dashboard" ? "bg-indigo-600 text-white" : "text-slate-400"
                 }`}
               >
-                Teacher Dashboard
+                Student Dashboard
               </button>
             </div>
 
@@ -125,7 +125,7 @@ export default function EduPulseHome() {
                   : "bg-indigo-600 hover:bg-indigo-500 text-white"
               }`}
             >
-              {checkedIn ? "✓ Attendance Logged" : "Quick Session Check-In"}
+              {checkedIn ? "✓ Studied Today" : "Daily Study Check-In"}
             </button>
           </div>
         </header>
@@ -134,15 +134,15 @@ export default function EduPulseHome() {
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center gap-4">
             <CalendarCheck className="w-6 h-6 text-indigo-400" />
             <div>
-              <p className="text-xs text-slate-400">Participation Check-Ins</p>
-              <p className="text-xl font-bold">{checkInCount} Sessions</p>
+              <p className="text-xs text-slate-400">Study Check-Ins</p>
+              <p className="text-xl font-bold">{checkInCount} Days</p>
             </div>
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center gap-4">
             <Award className="w-6 h-6 text-emerald-400" />
             <div>
-              <p className="text-xs text-slate-400">Current Quiz Score</p>
+              <p className="text-xs text-slate-400">Latest Quiz Score</p>
               <p className="text-xl font-bold">
                 {quiz.length > 0 ? `${correctCount} / ${quiz.length}` : "Ready"}
               </p>
@@ -150,16 +150,16 @@ export default function EduPulseHome() {
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex items-center gap-4">
-            <Users className="w-6 h-6 text-amber-400" />
+            <Flame className="w-6 h-6 text-amber-400" />
             <div>
-              <p className="text-xs text-slate-400">AI Guides Generated</p>
-              <p className="text-xl font-bold">{studySessionCount} Topics</p>
+              <p className="text-xs text-slate-400">Topics Mastered</p>
+              <p className="text-xl font-bold">{studySessionCount} Guides</p>
             </div>
           </div>
         </section>
 
-        {role === "teacher" ? (
-          <TeacherView history={history} />
+        {view === "dashboard" ? (
+          <StudentDashboard history={history} />
         ) : (
           <>
             <section className="space-y-4">
@@ -167,7 +167,7 @@ export default function EduPulseHome() {
                 rows={4}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Paste lecture notes to generate a summary and 1-click graded quiz..."
+                placeholder="Paste your lecture notes to generate a clear summary and 1-click practice quiz..."
                 className="w-full rounded-xl bg-slate-900 border border-slate-800 p-4 text-slate-100 focus:outline-none focus:border-indigo-500"
               />
               <button
@@ -199,7 +199,7 @@ export default function EduPulseHome() {
             {history.length > 0 && (
               <section className="border-t border-slate-800 pt-8 space-y-4">
                 <h2 className="text-lg font-semibold text-slate-300 flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-indigo-400" /> Recent Study Logs
+                  <Clock className="w-5 h-5 text-indigo-400" /> Recent Study Guides
                 </h2>
                 <div className="grid gap-3">
                   {history
