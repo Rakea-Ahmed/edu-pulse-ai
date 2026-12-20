@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { BookOpen, Sparkles, Clock, Award, Flame, CalendarCheck } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { BookOpen, Sparkles, Award, Flame, CalendarCheck, LogOut } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import AuthForm from "@/components/AuthForm";
 import QuizSection, { QuizQuestion } from "@/components/QuizSection";
 import StudentDashboard, { StudyLog } from "@/components/StudentDashboard";
 
 export default function EduPulseHome() {
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [studentName, setStudentName] = useState<string>("");
+  const [authChecking, setAuthChecking] = useState(true);
   const [view, setView] = useState<"study" | "dashboard">("study");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
@@ -16,18 +20,40 @@ export default function EduPulseHome() {
   const [checkedIn, setCheckedIn] = useState(false);
   const [history, setHistory] = useState<StudyLog[]>([]);
 
-  const fetchHistory = async () => {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      const user = data.session?.user;
+      setUserEmail(user?.email ?? null);
+      setStudentName(user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Student");
+      setAuthChecking(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      const user = session?.user;
+      setUserEmail(user?.email ?? null);
+      setStudentName(user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Student");
+    });
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  const fetchHistory = useCallback(async () => {
+    if (!userEmail) return;
     const { data } = await supabase
       .from("study_logs")
       .select("*")
+      .eq("user_email", userEmail)
       .order("created_at", { ascending: false })
       .limit(15);
     if (data) setHistory(data);
-  };
+  }, [userEmail]);
 
   useEffect(() => {
     fetchHistory();
-  }, []);
+  }, [fetchHistory]);
+
+  if (authChecking) return <div className="min-h-screen bg-slate-950" />;
+  if (!userEmail) return <AuthForm />;
 
   const correctCount = quiz.reduce(
     (acc, q, idx) => (selectedAnswers[idx] === q.answer ? acc + 1 : acc),
@@ -39,6 +65,7 @@ export default function EduPulseHome() {
     setCheckedIn(true);
     await supabase.from("study_logs").insert([
       {
+        user_email: userEmail,
         topic: "Daily Study Session Check-In",
         summary: "Logged daily self-study session.",
         score: "Checked In",
@@ -69,7 +96,7 @@ export default function EduPulseHome() {
         setSummary(data.summary);
         const topicTitle = notes.trim().slice(0, 45) + (notes.length > 45 ? "..." : "");
         await supabase.from("study_logs").insert([
-          { topic: topicTitle, summary: data.summary, score: "AI Study Guide" },
+          { user_email: userEmail, topic: topicTitle, summary: data.summary, score: "AI Study Guide" },
         ]);
         fetchHistory();
       }
@@ -92,12 +119,12 @@ export default function EduPulseHome() {
             <h1 className="text-3xl font-bold flex items-center gap-2 text-indigo-400">
               <BookOpen className="w-8 h-8" /> EduPulse AI
             </h1>
-            <p className="text-slate-400 text-sm mt-1">
-              Personal AI Study Companion, 1-Click Quiz & Activity Tracker
+            <p className="text-slate-300 text-sm mt-1">
+              Welcome back, <span className="font-semibold text-white">{studentName}</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="bg-slate-900 border border-slate-800 p-1 rounded-lg flex text-xs font-medium">
               <button
                 onClick={() => setView("study")}
@@ -119,13 +146,21 @@ export default function EduPulseHome() {
 
             <button
               onClick={handleCheckIn}
-              className={`px-4 py-2 rounded-lg font-medium text-sm transition ${
+              className={`px-3.5 py-2 rounded-lg font-medium text-xs transition ${
                 checkedIn
                   ? "bg-emerald-600/20 text-emerald-400 border border-emerald-500/40"
                   : "bg-indigo-600 hover:bg-indigo-500 text-white"
               }`}
             >
-              {checkedIn ? "✓ Studied Today" : "Daily Study Check-In"}
+              {checkedIn ? "✓ Studied Today" : "Daily Check-In"}
+            </button>
+
+            <button
+              onClick={() => supabase.auth.signOut()}
+              title="Sign Out"
+              className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
+            >
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </header>
@@ -195,28 +230,6 @@ export default function EduPulseHome() {
               }
               correctCount={correctCount}
             />
-
-            {history.length > 0 && (
-              <section className="border-t border-slate-800 pt-8 space-y-4">
-                <h2 className="text-lg font-semibold text-slate-300 flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-indigo-400" /> Recent Study Guides
-                </h2>
-                <div className="grid gap-3">
-                  {history
-                    .filter((h) => h.score !== "Checked In")
-                    .slice(0, 4)
-                    .map((item) => (
-                      <div
-                        key={item.id}
-                        className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-1"
-                      >
-                        <p className="text-sm font-semibold text-indigo-300">{item.topic}</p>
-                        <p className="text-xs text-slate-400 line-clamp-2">{item.summary}</p>
-                      </div>
-                    ))}
-                </div>
-              </section>
-            )}
           </>
         )}
       </div>
